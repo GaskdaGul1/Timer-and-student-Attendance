@@ -31,11 +31,153 @@ namespace WinFormsApp2
         private float attendancePercentage = 0;
         private Panel attendancePanel = null!;
 
+        private bool isDarkMode = false;
+
+        private Button btnStartTimer = null!;
+        private Button btnStopTimer = null!;
+        private Button btnRetryTimer = null!;
+        private Button btnDarkTheme = null!;
+
         public Form1()
         {
             InitializeComponent();
             InitializeCustomComponents();
             this.DoubleBuffered = true;
+        }
+
+        private void BtnDarkTheme_Click(object sender, EventArgs e)
+        {
+            isDarkMode = !isDarkMode;
+            ApplyTheme(this, isDarkMode);
+            (sender as Button)!.Invalidate();
+        }
+
+        private void btnDarkTheme_Paint(object? sender, PaintEventArgs e)
+        {
+            Button btn = (sender as Button)!;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            e.Graphics.Clear(btn.BackColor);
+
+            int thumbSize = btn.Height - 4;
+            Rectangle trackRect = new Rectangle(1, 1, btn.Width - 2, btn.Height - 2);
+
+            // Draw Track
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddArc(trackRect.X, trackRect.Y, trackRect.Height, trackRect.Height, 90, 180);
+                path.AddArc(trackRect.Right - trackRect.Height, trackRect.Y, trackRect.Height, trackRect.Height, -90, 180);
+                path.CloseFigure();
+                e.Graphics.FillPath(isDarkMode ? new SolidBrush(Color.FromArgb(70, 70, 70)) : new SolidBrush(Color.LightGray), path);
+            }
+
+            // Draw Thumb and Icon
+            Rectangle thumbRect = new Rectangle(isDarkMode ? btn.Width - thumbSize - 2 : 2, 2, thumbSize, thumbSize);
+            e.Graphics.FillEllipse(new SolidBrush(isDarkMode ? Color.FromArgb(30, 30, 30) : Color.White), thumbRect);
+
+            if (isDarkMode)
+            {
+                // Draw Sun
+                using (Pen p = new Pen(Color.White, 1.5f))
+                {
+                    e.Graphics.DrawEllipse(p, thumbRect.X + thumbSize / 2 - 4, thumbRect.Y + thumbSize / 2 - 4, 8, 8);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        double angle = i * 45 * Math.PI / 180;
+                        int x1 = (int)(thumbRect.X + thumbSize / 2 + 6 * Math.Cos(angle));
+                        int y1 = (int)(thumbRect.Y + thumbSize / 2 + 6 * Math.Sin(angle));
+                        int x2 = (int)(thumbRect.X + thumbSize / 2 + 9 * Math.Cos(angle));
+                        int y2 = (int)(thumbRect.Y + thumbSize / 2 + 9 * Math.Sin(angle));
+                        e.Graphics.DrawLine(p, x1, y1, x2, y2);
+                    }
+                }
+            }
+            else
+            {
+                // Draw Half Moon
+                Rectangle moonRect = new Rectangle(thumbRect.X + thumbSize / 2 - 5, thumbRect.Y + thumbSize / 2 - 5, 10, 10);
+                e.Graphics.FillEllipse(Brushes.Black, moonRect);
+                e.Graphics.FillRectangle(new SolidBrush(Color.White), moonRect.X + moonRect.Width / 2, moonRect.Y, moonRect.Width / 2, moonRect.Height);
+            }
+        }
+
+
+        private void ApplyTheme(Control control, bool isDark)
+        {
+            if (control.Name == "watermarkLabel") return;
+
+            // Handle custom-painted buttons separately
+            bool isCustomButton = control == btnDarkTheme || control == btnStartTimer || control == btnStopTimer || control == btnRetryTimer;
+
+            if (isDark)
+            {
+                control.BackColor = Color.FromArgb(30, 30, 30);
+                control.ForeColor = Color.White;
+
+                if (control == mtbTimerDisplay)
+                {
+                    control.BackColor = Color.FromArgb(45, 45, 48);
+                    (control as MaskedTextBox)!.BorderStyle = BorderStyle.None;
+                }
+                else if (control is TextBox || control is MaskedTextBox)
+                {
+                    control.BackColor = Color.FromArgb(60, 60, 60);
+                    (control as TextBoxBase)!.BorderStyle = BorderStyle.FixedSingle;
+                }
+                else if (control is Button)
+                {
+                    Button btn = (control as Button)!;
+                    btn.FlatStyle = FlatStyle.Flat;
+                    btn.FlatAppearance.BorderColor = Color.FromArgb(90, 90, 90);
+                    btn.FlatAppearance.MouseDownBackColor = Color.FromArgb(120, 120, 120);
+                    btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(90, 90, 90);
+                    if (isCustomButton) btn.FlatAppearance.BorderSize = 0;
+                }
+                else if (control is GroupBox)
+                {
+                    control.ForeColor = Color.White;
+                }
+            }
+            else
+            {
+                control.BackColor = SystemColors.Control;
+                control.ForeColor = SystemColors.ControlText;
+
+                if (control == mtbTimerDisplay)
+                {
+                    control.BackColor = Color.White;
+                    (control as MaskedTextBox)!.BorderStyle = BorderStyle.None;
+                }
+                else if (control is TextBox || control is MaskedTextBox)
+                {
+                    control.BackColor = SystemColors.Window;
+                    (control as TextBoxBase)!.BorderStyle = BorderStyle.Fixed3D;
+                }
+                else if (control is Button)
+                {
+                    Button btn = (control as Button)!;
+                    if (isCustomButton)
+                    {
+                        btn.FlatStyle = FlatStyle.Flat;
+                        btn.FlatAppearance.BorderSize = 0;
+                        btn.BackColor = SystemColors.Control; // Match parent
+                    }
+                    else
+                    {
+                        btn.FlatStyle = FlatStyle.Standard;
+                    }
+                }
+                else if (control is GroupBox)
+                {
+                    control.ForeColor = SystemColors.ControlText;
+                }
+            }
+
+            control.Invalidate();
+
+            foreach (Control child in control.Controls)
+            {
+                ApplyTheme(child, isDark);
+            }
         }
 
         private void InitializeCustomComponents()
@@ -51,9 +193,30 @@ namespace WinFormsApp2
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
             this.Controls.Add(mainLayout);
 
+            Label watermarkLabel = new Label
+            {
+                Name = "watermarkLabel",
+                Text = "made by GaskdaGuli",
+                Font = new Font("Segoe UI", 8),
+                ForeColor = Color.Gray,
+                BackColor = Color.Transparent,
+                AutoSize = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            this.Controls.Add(watermarkLabel);
+            watermarkLabel.Location = new Point(this.ClientSize.Width - watermarkLabel.Width - 5, 5);
+            watermarkLabel.BringToFront();
+
             // --- Timer Panel (Main) ---
             GroupBox timerGroup = new GroupBox { Text = "Countdown Timer", Dock = DockStyle.Fill };
             mainLayout.Controls.Add(timerGroup, 0, 0);
+
+            btnDarkTheme = new Button { Text = "", Location = new Point(6, 15), Size = new Size(50, 25) };
+            btnDarkTheme.FlatStyle = FlatStyle.Flat;
+            btnDarkTheme.FlatAppearance.BorderSize = 0;
+            btnDarkTheme.Click += BtnDarkTheme_Click;
+            btnDarkTheme.Paint += btnDarkTheme_Paint;
+            timerGroup.Controls.Add(btnDarkTheme);
 
             // --- Expander Buttons ---
             Button btnToggleAttendance = new Button { Text = "<", Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat };
@@ -79,17 +242,17 @@ namespace WinFormsApp2
             FlowLayoutPanel buttonPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, Height = 40, Width = 260, Anchor = AnchorStyles.None };
             timerGroup.Controls.Add(buttonPanel);
             
-            Button btnStartTimer = new Button { Width = 80, Height = 40, FlatStyle = FlatStyle.Flat };
+            btnStartTimer = new Button { Width = 80, Height = 40, FlatStyle = FlatStyle.Flat };
             btnStartTimer.FlatAppearance.BorderSize = 0;
             btnStartTimer.Paint += BtnStartTimer_Paint;
             btnStartTimer.Click += BtnStartTimer_Click;
             
-            Button btnStopTimer = new Button { Width = 80, Height = 40, FlatStyle = FlatStyle.Flat };
+            btnStopTimer = new Button { Width = 80, Height = 40, FlatStyle = FlatStyle.Flat };
             btnStopTimer.FlatAppearance.BorderSize = 0;
             btnStopTimer.Paint += BtnStopTimer_Paint;
             btnStopTimer.Click += BtnStopTimer_Click;
 
-            Button btnRetryTimer = new Button { Width = 80, Height = 40, FlatStyle = FlatStyle.Flat };
+            btnRetryTimer = new Button { Width = 80, Height = 40, FlatStyle = FlatStyle.Flat };
             btnRetryTimer.FlatAppearance.BorderSize = 0;
             btnRetryTimer.Paint += BtnRetryTimer_Paint;
             btnRetryTimer.Click += BtnRetryTimer_Click;
@@ -386,23 +549,23 @@ namespace WinFormsApp2
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             Point[] points = { new Point(30, 10), new Point(50, 20), new Point(30, 30) };
-            e.Graphics.FillPolygon(Brushes.Black, points);
+            e.Graphics.FillPolygon(isDarkMode ? Brushes.White : Brushes.Black, points);
         }
 
         private void BtnStopTimer_Paint(object? sender, PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            e.Graphics.FillRectangle(Brushes.Black, 25, 10, 20, 20);
+            e.Graphics.FillRectangle(isDarkMode ? Brushes.White : Brushes.Black, 25, 10, 20, 20);
         }
 
         private void BtnRetryTimer_Paint(object? sender, PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (Pen p = new Pen(Color.Black, 3))
+            using (Pen p = new Pen(isDarkMode ? Color.White : Color.Black, 3))
             {
                 e.Graphics.DrawArc(p, 25, 10, 20, 20, 0, 270);
                 Point[] arrow = { new Point(45, 20), new Point(40, 15), new Point(50, 15) };
-                e.Graphics.FillPolygon(Brushes.Black, arrow);
+                e.Graphics.FillPolygon(isDarkMode ? Brushes.White : Brushes.Black, arrow);
             }
         }
 
@@ -412,13 +575,13 @@ namespace WinFormsApp2
             Rectangle rect = new Rectangle(10, 10, timerCirclePanel.Width - 20, timerCirclePanel.Height - 20);
 
             // Background circle
-            using (SolidBrush bgBrush = new SolidBrush(Color.White))
+            using (SolidBrush bgBrush = new SolidBrush(isDarkMode ? Color.FromArgb(45, 45, 48) : Color.White))
             {
                 e.Graphics.FillEllipse(bgBrush, rect);
             }
 
             // Background circle border
-            using (Pen bgPen = new Pen(Color.LightGray, 15))
+            using (Pen bgPen = new Pen(isDarkMode ? Color.FromArgb(60, 60, 60) : Color.LightGray, 15))
             {
                 e.Graphics.DrawEllipse(bgPen, rect);
             }
@@ -449,7 +612,7 @@ namespace WinFormsApp2
             Rectangle rect = new Rectangle(10, 10, attendanceCirclePanel.Width - 20, attendanceCirclePanel.Height - 20);
 
             // Background circle
-            using (SolidBrush bgBrush = new SolidBrush(Color.LightGray))
+            using (SolidBrush bgBrush = new SolidBrush(isDarkMode ? Color.FromArgb(60, 60, 60) : Color.LightGray))
             {
                 e.Graphics.FillEllipse(bgBrush, rect);
             }
